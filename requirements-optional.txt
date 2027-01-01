@@ -1,0 +1,18 @@
+# Optional CPU/system probes
+numpy>=1.26
+psutil>=5.9
+
+# Optional PyTorch/vision tests. Choose a wheel that matches the target OS,
+# Python version, NVIDIA/AMD driver and accelerator runtime.
+torch
+torchvision
+
+# Optional ONNX / accelerator-provider tests
+onnx>=1.16
+onnxruntime>=1.18
+
+# Optional real QLoRA mini benchmark (CUDA + compatible bitsandbytes required)
+transformers>=4.51
+peft>=0.15
+accelerate>=1.0
+bitsandbytes>=0.45; platform_system == "Linux"

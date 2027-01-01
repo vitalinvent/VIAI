@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+data/
+exports/
+results/
+*.sqlite3
+*.db
+.env
+
+# VIAI deployment secrets (keep outside the public web root)
+server/private/viai-config.php
+.env.viai
+*.secret

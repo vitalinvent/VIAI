@@ -1,0 +1,2 @@
+# Required only to build the single-file desktop executable.
+pyinstaller>=6.0

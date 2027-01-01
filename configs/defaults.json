@@ -1,0 +1,35 @@
+{
+  "project": {
+    "name": "VIAI",
+    "benchmark_version": "0.5.1",
+    "normalizer_version": "viaiscore-v2"
+  },
+  "quick": {
+    "cpu_seconds": 0.75,
+    "memory_mib": 128,
+    "storage_mib": 64,
+    "gpu_matrix_size": 1024,
+    "gpu_iterations": 10
+  },
+  "extended": {
+    "rag_documents": 500,
+    "rag_dimensions": 128
+  },
+  "llm": {
+    "context_sizes": [1024, 4096, 8192]
+  },
+  "ollama": {
+    "url": "http://127.0.0.1:11434",
+    "preferred_model": null,
+    "embedding_model": "qwen3-embedding:0.6b"
+  },
+  "privacy": {
+    "include_hostname": false,
+    "include_username": false,
+    "include_ip_addresses": false,
+    "include_serial_numbers": false,
+    "include_local_paths": false,
+    "include_prompts": false,
+    "include_logs": false
+  }
+}
