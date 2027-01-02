@@ -27,17 +27,16 @@ def export_reports(latest: dict[str, TestResult], output_dir: Path, history: lis
             "status": result.status if result else "NOT_RUN",
             "metric": fmt_metric(result, spec) if result else "—",
             "metrics": result.metrics if result else {},
-            "viai_parrots": 100.0 * ratio if ratio is not None else None,
+            "score_points": 100.0 * ratio if ratio is not None else None,
             "duration_s": result.duration_s if result else None,
             "message": result.message if result else "",
         })
     payload = {
         "project": "VIAI",
-        "version": "0.4.0",
+        "version": "0.5.2",
         "normalizer_version": "viaiscore-v2",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "viaiscore": score,
-        "viaiscore_unit": "VIAI parrots",
         "coverage_percent": coverage,
         "scored_tests": count,
         "aggregation": "latest successful result per test on this local hardware profile",
@@ -49,7 +48,7 @@ def export_reports(latest: dict[str, TestResult], output_dir: Path, history: lis
 
     csv_path = output_dir / f"viaiscore-{stamp}.csv"
     with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["test_id", "title", "category", "status", "metric", "viai_parrots", "duration_s", "message"])
+        writer = csv.DictWriter(handle, fieldnames=["test_id", "title", "category", "status", "metric", "score_points", "duration_s", "message"])
         writer.writeheader()
         for item in records:
             writer.writerow({key: item[key] for key in writer.fieldnames})
@@ -58,16 +57,16 @@ def export_reports(latest: dict[str, TestResult], output_dir: Path, history: lis
     lines = [
         "# VIAI — VIAISCORE report",
         "",
-        f"- **VIAISCORE:** {score:.2f} VIAI parrots" if score is not None else "- **VIAISCORE:** not calculated",
+        f"- **VIAISCORE:** {score:.2f}" if score is not None else "- **VIAISCORE:** not calculated",
         f"- **Coverage:** {coverage:.1f}%",
         f"- **Scored tests:** {count}",
         f"- **Normalizer:** `viaiscore-v2`",
         "",
-        "| Test | Status | Result | VIAI parrots | Time |",
+        "| Test | Status | Result | VIAI points | Time |",
         "|---|---:|---|---:|---:|",
     ]
     for item in records:
-        points = f"{item['viai_parrots']:.1f}" if item["viai_parrots"] is not None else "—"
+        points = f"{item['score_points']:.1f}" if item["score_points"] is not None else "—"
         duration = f"{item['duration_s']:.2f}s" if item["duration_s"] is not None else "—"
         lines.append(f"| {item['title']} | {item['status']} | {item['metric']} | {points} | {duration} |")
         if item["message"]:
@@ -75,7 +74,7 @@ def export_reports(latest: dict[str, TestResult], output_dir: Path, history: lis
     md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     svg_path = output_dir / f"viaiscore-{stamp}.svg"
-    score_items = [(item["title"], item["viai_parrots"]) for item in records if item["viai_parrots"] is not None]
+    score_items = [(item["title"], item["score_points"]) for item in records if item["score_points"] is not None]
     width, row_height, left, right = 1100, 34, 360, 140
     height = 100 + max(1, len(score_items)) * row_height
     max_value = max([100.0] + [float(value) for _, value in score_items])
@@ -83,7 +82,7 @@ def export_reports(latest: dict[str, TestResult], output_dir: Path, history: lis
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
         '<rect width="100%" height="100%" fill="#ffffff"/>',
-        '<text x="24" y="38" font-family="Arial" font-size="25" font-weight="bold">VIAI — VIAI parrots per test</text>',
+        '<text x="24" y="38" font-family="Arial" font-size="25" font-weight="bold">VIAI — VIAI points per test</text>',
         f'<line x1="{left + usable * 100 / max_value:.1f}" y1="55" x2="{left + usable * 100 / max_value:.1f}" y2="{height - 20}" stroke="#444" stroke-dasharray="5,5"/>',
         f'<text x="{left + usable * 100 / max_value + 6:.1f}" y="70" font-family="Arial" font-size="12">Baseline = 100</text>',
     ]

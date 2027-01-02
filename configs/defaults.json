@@ -1,7 +1,7 @@
 {
   "project": {
     "name": "VIAI",
-    "benchmark_version": "0.5.1",
+    "benchmark_version": "0.5.2",
     "normalizer_version": "viaiscore-v2"
   },
   "quick": {

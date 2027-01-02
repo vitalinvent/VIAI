@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 from dataclasses import replace
+import json
+import logging
+import sqlite3
 import sys
 import webbrowser
 
@@ -118,24 +121,55 @@ def _run_profile(
     print("\n" + t("running_profile", profile=profile, count=len(test_ids)) + "\n")
     for index, test_id in enumerate(test_ids, 1):
         title = next((test_title(t.id, t.title) for t in TESTS if t.id == test_id), test_id)
+        logging.getLogger("viai").info("Benchmark test started: %s (%s/%s)", test_id, index, len(test_ids))
         print(f"[{index:02d}/{len(test_ids):02d}] {title} ...", flush=True)
         # Do not gate Ollama AI GPU on PyTorch/nvidia-smi detection: Ollama may
         # support another accelerator backend. The inference adapter verifies
         # actual offloaded VRAM and marks CPU fallback as SKIP.
         result = runner.run_test(test_id, selected_model=selected_model)
         summary.results.append(result)
+        logging.getLogger("viai").info(
+            "Benchmark test finished: %s status=%s duration_s=%.3f metrics=%s message=%s",
+            test_id, result.status, result.duration_s, result.metrics, result.message,
+        )
         spec = next((t for t in TESTS if t.id == test_id), None)
         metric = fmt_metric(result, spec) if spec else "—"
         print(f"       {status_label(result.status):<5}  {metric}  ({result.duration_s:.2f} s)")
         if result.message:
             print(f"       {result.message}")
 
-    # Persist current profile, then aggregate the latest v2 result for each test
-    # across previous quick/expanded/large/stress profiles of this local system.
-    store.save_run(summary, local_profile.get("profile_uuid"), local_profile.get("hardware"))
-    aggregate = store.latest_results(local_profile.get("profile_uuid"))
-    summary.score, summary.coverage, summary.scored_tests = calculate_viaiscore(TESTS, aggregate.values())
-    store.update_run_score(summary.run_id, summary.score, summary.coverage, summary.scored_tests)
+    # Persist current profile, then aggregate the latest v2 result for each test.
+    # If the local SQLite file is from an incompatible old executable, keep the
+    # completed run as a recovery JSON rather than crashing after all tests finish.
+    try:
+        store.save_run(summary, local_profile.get("profile_uuid"), local_profile.get("hardware"))
+        aggregate = store.latest_results(local_profile.get("profile_uuid"))
+        summary.score, summary.coverage, summary.scored_tests = calculate_viaiscore(TESTS, aggregate.values())
+        store.update_run_score(summary.run_id, summary.score, summary.coverage, summary.scored_tests)
+    except sqlite3.Error as exc:
+        logging.getLogger("viai").exception("SQLite save failed; writing recovery JSON")
+        summary.score, summary.coverage, summary.scored_tests = calculate_viaiscore(TESTS, summary.results)
+        recovery_dir = config.data_dir / "results"
+        recovery_dir.mkdir(parents=True, exist_ok=True)
+        recovery_path = recovery_dir / f"recovery-{summary.run_id}.json"
+        recovery = {
+            "schema_version": "viai-local-recovery-v1",
+            "run_id": summary.run_id,
+            "created_at": summary.created_at,
+            "profile": summary.profile,
+            "score": summary.score,
+            "coverage": summary.coverage,
+            "scored_tests": summary.scored_tests,
+            "hardware": local_profile.get("hardware", {}),
+            "results": [
+                {"test_id": item.test_id, "status": item.status, "metrics": item.metrics,
+                 "message": item.message, "duration_s": item.duration_s}
+                for item in summary.results
+            ],
+        }
+        recovery_path.write_text(json.dumps(recovery, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        aggregate = {item.test_id: item for item in summary.results}
+        print(f"WARNING: SQLite save failed ({exc}). Completed test data was preserved as {recovery_path}")
     print_run_summary(summary, aggregate)
     return summary
 
@@ -385,6 +419,9 @@ def console_main() -> int:
     config = load_config(ROOT)
     profile = ensure_local_profile(config.data_dir)
     store = ResultStore(config.db_path)
+    if is_termux_environment():
+        from .termux_cli import termux_console_main
+        return termux_console_main(config, profile, store)
     hardware = profile["hardware"]
     print("=" * 78)
     print(f" {t('app_title')} v{__version__} | VIAISCORE {NORMALIZER_VERSION} | LANG={LANG.upper()}")

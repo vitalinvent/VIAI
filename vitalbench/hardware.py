@@ -75,6 +75,18 @@ def _physical_memory() -> int | None:
 
 
 
+def _cpu_details() -> tuple[int | None, float | None]:
+    """Return non-identifying CPU topology and frequency details when available."""
+    try:
+        import psutil  # type: ignore
+        physical = psutil.cpu_count(logical=False)
+        frequencies = psutil.cpu_freq()
+        frequency = float(frequencies.max or frequencies.current) if frequencies else None
+        return (int(physical) if physical else None, round(frequency, 1) if frequency else None)
+    except Exception:
+        return None, None
+
+
 def _available_memory() -> int | None:
     try:
         import psutil  # type: ignore
@@ -169,6 +181,7 @@ def detect_hardware() -> dict:
     torch_devices, torch_vram, torch_backend, torch_gpu_detected = _torch_accelerators()
     providers = _onnx_providers()
     torch_available = importlib.util.find_spec("torch") is not None
+    cpu_physical_cores, cpu_frequency_mhz = _cpu_details()
     gpu_backend = None
     gpu_detected = bool(nvidia_devices) or torch_gpu_detected
     gpu_devices = nvidia_devices or torch_devices
@@ -195,6 +208,8 @@ def detect_hardware() -> dict:
         "os_release": platform.release(),
         "architecture": platform.machine(),
         "cpu_model": _cpu_model_name(),
+        "cpu_physical_cores": cpu_physical_cores,
+        "cpu_frequency_mhz": cpu_frequency_mhz,
         "python_version": platform.python_version(),
         "logical_cpu_count": os.cpu_count() or 1,
         "ram_bytes": _physical_memory(),

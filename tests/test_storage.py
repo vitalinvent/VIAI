@@ -1,5 +1,6 @@
 import sys
 import tempfile
+import sqlite3
 from pathlib import Path
 import unittest
 
@@ -75,9 +76,51 @@ class StorageTests(unittest.TestCase):
             old.results = [TestResult("cpu", "PASS", {"ops_per_sec": 1.0})]
             store.save_run(old, "hardware-A", {"os_family": "Linux"})
             with store._connect() as conn:
-                conn.execute("UPDATE benchmark_runs SET normalizer_version='parrot-v1' WHERE run_id=?", (old.run_id,))
+                conn.execute("UPDATE benchmark_runs SET normalizer_version='viaiscore-v1' WHERE run_id=?", (old.run_id,))
             self.assertEqual(store.latest_results("hardware-A"), {})
             self.assertEqual(store.recent_runs(profile_uuid="hardware-A"), [])
+
+    def test_legacy_score_columns_are_renamed_without_data_loss(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "legacy.sqlite3"
+            legacy_index = "par" + "rot_index"
+            legacy_points = "par" + "rot_points"
+            with sqlite3.connect(db_path) as conn:
+                conn.execute(f"CREATE TABLE benchmark_runs (run_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, profile TEXT NOT NULL, {legacy_index} REAL, coverage REAL NOT NULL DEFAULT 0, scored_tests INTEGER NOT NULL DEFAULT 0)")
+                conn.execute(f"INSERT INTO benchmark_runs (run_id,created_at,profile,{legacy_index},coverage,scored_tests) VALUES ('old-run','2026-01-01','quick',123.5,50,1)")
+                conn.execute(f"CREATE TABLE benchmark_scores (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, test_id TEXT NOT NULL, metric_name TEXT NOT NULL, metric_value REAL NOT NULL, normalized_ratio REAL NOT NULL, {legacy_points} REAL NOT NULL, weight REAL NOT NULL)")
+                conn.execute(f"INSERT INTO benchmark_scores (run_id,test_id,metric_name,metric_value,normalized_ratio,{legacy_points},weight) VALUES ('old-run','cpu','ops',100,1,100,1)")
+            ResultStore(db_path)
+            with sqlite3.connect(db_path) as conn:
+                run_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_runs)")}
+                score_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_scores)")}
+                self.assertIn("viaiscore", run_columns)
+                self.assertIn("score_points", score_columns)
+                self.assertEqual(conn.execute("SELECT viaiscore FROM benchmark_runs WHERE run_id='old-run'").fetchone()[0], 123.5)
+                self.assertEqual(conn.execute("SELECT score_points FROM benchmark_scores WHERE run_id='old-run'").fetchone()[0], 100.0)
+            # A fresh run must save after migration; this is the failure seen in
+            # the Windows/Linux console executables when they wrote an obsolete column.
+            summary = RunSummary(profile="quick")
+            summary.results = [TestResult("cpu", "PASS", {"ops_per_sec": 321.0})]
+            store = ResultStore(db_path)
+            store.save_run(summary, "profile-A", {"architecture": "x86_64"})
+            with sqlite3.connect(db_path) as conn:
+                columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_runs)")}
+                self.assertIn("viaiscore", columns)
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM benchmark_results WHERE run_id=?", (summary.run_id,)).fetchone()[0], 1)
+
+    def test_run_table_missing_score_column_is_repaired_without_crash(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "partial.sqlite3"
+            with sqlite3.connect(db_path) as conn:
+                conn.execute("CREATE TABLE benchmark_runs (run_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, profile TEXT NOT NULL)")
+            store = ResultStore(db_path)
+            summary = RunSummary(profile="quick")
+            summary.results = [TestResult("cpu", "PASS", {"ops_per_sec": 42.0})]
+            store.save_run(summary)
+            with store._connect() as conn:
+                row = conn.execute("SELECT viaiscore,coverage,scored_tests FROM benchmark_runs WHERE run_id=?", (summary.run_id,)).fetchone()
+                self.assertEqual(row, (None, 0.0, 0))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,17 @@
+{
+  "ollama": {
+    "url": "http://127.0.0.1:11434",
+    "model": "",
+    "embedding_model": "qwen3-embedding:0.6b"
+  },
+  "upload": {
+    "url": "https://vitalinvent.com/viai/api/upload.php",
+    "public_key": "",
+    "public_results_url": "https://vitalinvent.com/viai/results.php"
+  },
+  "benchmark": {
+    "cpu_seconds": 0.75,
+    "memory_mib": 64,
+    "storage_mib": 32
+  }
+}

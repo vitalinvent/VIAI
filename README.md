@@ -1,6 +1,6 @@
 # VIAI — Universal AI Hardware Benchmark
 
-**Version 0.5.1.** VIAI is a cross-platform desktop benchmark for CPU, AI CPU, GPU, AI GPU, memory, storage, local LLM inference, embeddings, RAG, Vision, ONNX/NPU accelerators, fine-tuning, power, temperature and sustained load.
+**Version 0.5.3.** VIAI is a cross-platform desktop benchmark for CPU, AI CPU, GPU, AI GPU, memory, storage, local LLM inference, embeddings, RAG, Vision, ONNX/NPU accelerators, fine-tuning, power, temperature and sustained load.
 
 The product name is **VIAI**. The overall benchmark index is **VIAISCORE**. The repository contains generic defaults only; no private hardware inventory, local endpoints, hostnames, usernames, credentials or per-device configuration is included.
 
@@ -117,7 +117,7 @@ The full table shows all registered tests and each test's latest known result fo
 - `—` — not run (including when the user declines the optional high-load suite).
 - `N/C` — a result exists but is not yet calibrated for the composite index.
 
-VIAISCORE is a relative weighted geometric index, not a physical unit. A reference baseline equals 100 VIAI parrots. Throughput-like values normalize as result/baseline; latency-like values normalize as baseline/result. Missing tests are excluded rather than counted as zero. The normalizer version is stored with each run. Only matching test versions and canonical model lanes should be compared.
+VIAISCORE is a relative weighted geometric index, not a physical unit. A reference baseline equals 100 VIAI score_points. Throughput-like values normalize as result/baseline; latency-like values normalize as baseline/result. Missing tests are excluded rather than counted as zero. The normalizer version is stored with each run. Only matching test versions and canonical model lanes should be compared.
 
 The `viaiscore-v2` normalizer uses fixed baselines and bounded ratios; test weights, baselines and group membership are declared in `vitalbench/registry.py`, with the formula in `vitalbench/scoring.py`.
 
@@ -143,7 +143,7 @@ Do not install an arbitrary CUDA wheel. If a compatible backend is missing, its 
 
 Local exports include JSON, CSV, Markdown and SVG charts. The PHP/MySQL server receiver remains available under `server/`; it is not required for local testing. Upload requires an explicit confirmation.
 
-The anonymized payload excludes hostname, username, IP/MAC addresses, serial numbers, local paths, prompts, model output text, logs, datasets, API keys, passwords, tokens and private configuration. The encrypted original archive is stored as ciphertext on the server; parsed numeric metric data is stored separately for future charting. New submissions are pending moderation by default. See [server/README.md](server/README.md) for deployment.
+The anonymized payload excludes hostname, username, IP/MAC addresses, serial numbers, local paths, prompts, model output text, logs, datasets, API keys, passwords, tokens and private configuration. The encrypted original archive is stored as ciphertext on the server; parsed numeric metric data is stored separately for future charting. New submissions are published automatically after the server validates the archive and fields (`auto_approve_uploads=true`, the default). The public site includes an English presentation landing page, searchable systems, detailed per-system profiles and side-by-side comparison. See [server/README-PUBLIC-RESULTS-RU.md](server/README-PUBLIC-RESULTS-RU.md) for deployment.
 
 ## Development checks
 
@@ -182,12 +182,39 @@ GUI and CLI now use the same submission preparation and HTTPS upload service. Th
 
 The Windows console build is explicitly `main_cli.py` + PyInstaller `--console`; do not build `main.py` as `VIAI-CLI`, because that launcher is GUI-first. Linux GUI and CLI are separate artifacts as well.
 
-### Termux (Android ARM)
+### Termux (Android AArch64)
 
-One Python source package is used for Termux `aarch64` (ARM64) and `arm` (ARMv7); binary dependencies are installed for the ABI of the actual Termux app. Termux is not a regular glibc Linux target, so the recommended delivery is source + Python rather than a PyInstaller one-file binary. Install the project in Termux, run `bash termux/install.sh`, then `./termux/run.sh`. Termux supports the interactive CLI only; no Tk desktop GUI is provided there. Ollama's standard Linux installer is disabled in Termux; set `VIAI_OLLAMA_URL` to an already running compatible endpoint or use the non-LLM tests.
+VIAI 0.5.3 includes a separate source-only Android AArch64 bundle. Termux is not a regular glibc Linux target, so no Ubuntu PyInstaller binary or Linux `.so` is used. Build the ZIP on Ubuntu/Linux x86_64 with `sh termux/package_source.sh`, extract it inside Termux, then run `sh install.sh` and `sh run.sh`. The mobile menu contains Quick/Full, CPU, RAM, Storage, optional Ollama AI/LLM, local results, upload, system information and settings. The installer uses Android/Bionic packages and stores user data under `~/.viai/`.
 
-See [Termux installation](termux/README-TERMUX-RU.md) for setup and limitations. User data is stored under `~/.local/share/VIAI/` in Termux.
+See [Termux installation](termux/README-TERMUX-RU.md) for setup and limitations. This bundle targets ARM64 only; it does not include ARMv7 wheels.
 
 ## Public results page
 
-A standalone Joomla-friendly PHP results explorer is provided in `server/public/viai/results.php`. It reads approved/public submissions only, offers nearby-score discovery and a multi-system metric comparison table. Deployment instructions: `server/README-PUBLIC-RESULTS-RU.md`. Link to it from a Joomla article; do not paste PHP into the article editor.
+The standalone public site is provided in `server/public/viai/`: `index.php` is the English presentation landing page, `results.php` lists searchable systems, `system.php` shows the full hardware/test profile and scoring inputs, and `compare.php` compares up to four systems in a wide metric matrix. Image placeholders `assets/images/viai_001.jpg` through `viai_010.jpg` can be replaced with custom artwork without changing page code. Only validated and public submissions are displayed. Deployment instructions: `server/README-PUBLIC-RESULTS-RU.md`. Link to the public pages from Joomla; do not paste PHP into an article.
+
+
+## VIAI 0.5.2 — automatic publishing and public results explorer
+
+- Added automatic approval/publication after successful server-side archive and schema validation; configurable with `auto_approve_uploads`.
+- Added an English landing page, searchable public systems, detailed result profiles and four-system comparison.
+- Added numbered image placeholders `viai_001.jpg` through `viai_010.jpg` for later replacement with project artwork.
+- Expanded the anonymized metric schema to preserve safe future numeric/text/nested parameters and measurement notes.
+- Added baseline, normalization direction, normalized ratio, weight and per-test contribution details to each published profile.
+- Added English per-metric descriptions and striped, borderless detail tables; comparison starts with system hardware properties.
+- Removed the legacy score nickname from application code, UI, schema-facing fields and documentation; normalized names are `VIAISCORE`, `viaiscore` and `score_points`.
+- Added a data-preserving server upgrade script for the historical per-test score column.
+
+
+## VIAI 0.5.3 — SQLite hotfix and Android Termux
+
+If an older Windows/Linux CLI executable ends with an SQLite error mentioning a missing score column, rebuild the CLI from this source: PyInstaller executables contain frozen Python code and are not updated by copying `.py` files beside them. Remove the old `build/` and `dist/` output before rebuilding. The current storage layer migrates older local databases and validates the active schema before saving.
+
+### Termux AArch64 (Android)
+
+A source-only Android ARM64 bundle can be built on Ubuntu/Linux x86_64:
+
+```sh
+sh termux/package_source.sh
+```
+
+This creates `dist/VIAI-Termux-AArch64.zip`. Extract it in Termux, then run `sh install.sh` and `sh run.sh`. Termux uses Python on Android/Bionic; do not use Ubuntu PyInstaller executables or glibc `.so` files on Android. See `termux/README-TERMUX-RU.md` for setup, local data layout and optional Ollama/upload configuration.

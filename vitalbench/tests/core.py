@@ -40,7 +40,12 @@ def _cpu_worker(duration_s: float) -> tuple[int, int]:
 
 
 def cpu_multi_test(test_id: str, duration_s: float = 0.55, workers: int | None = None) -> TestResult:
-    workers = max(1, min(workers or (os.cpu_count() or 1), 8))
+    try:
+        configured_limit = int(os.environ.get("VIAI_CPU_WORKERS", "8"))
+    except ValueError:
+        configured_limit = 8
+    configured_limit = max(1, min(configured_limit, 8))
+    workers = max(1, min(workers or (os.cpu_count() or 1), configured_limit))
     start = time.perf_counter()
     try:
         with ProcessPoolExecutor(max_workers=workers) as pool:

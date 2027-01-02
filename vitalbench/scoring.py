@@ -85,6 +85,3 @@ def calculate_group_scores(specs: Iterable[TestSpec], results: Iterable[TestResu
         output[group] = _index(scored, total_weight)
     return output
 
-
-# Backwards compatible import for 0.1 databases and tests.
-calculate_parrot_index = calculate_viaiscore

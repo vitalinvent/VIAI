@@ -12,7 +12,7 @@ copy /Y "dist\VIAI.exe" "dist\VIAI-portable-windows\VIAI.exe" >nul
 copy /Y "dist\VIAI-CLI.exe" "dist\VIAI-portable-windows\VIAI-CLI.exe" >nul
 copy /Y ".env.example" "dist\VIAI-portable-windows\.env.example" >nul
 (
-  echo VIAI Portable Windows 0.5.1
+  echo VIAI Portable Windows 0.5.3
   echo.
   echo GUI: VIAI.exe
   echo Interactive terminal: VIAI-CLI.exe

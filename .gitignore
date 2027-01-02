@@ -5,6 +5,7 @@ venv/
 data/
 exports/
 results/
+server/
 *.sqlite3
 *.db
 .env

@@ -5,15 +5,15 @@ from .models import TestSpec
 
 # Baselines are versioned, fixed reference values, not the lowest result in a
 # local run. VIAISCORE is a relative composite benchmark index measured in
-# "попугаях"; per-test points are normalized to 100 at the reference baseline.
+# "баллах VIAISCORE"; per-test points are normalized to 100 at the reference baseline.
 TESTS: tuple[TestSpec, ...] = (
-    TestSpec("cpu", "CPU Single-core — целочисленная производительность", "CPU", ("quick", "quick_diag", "standard", "stress"), "ops_per_sec", 10_000_000, "higher", 0.8, True, "Один процесс; целочисленные и bit-mixing операции.", "CPU"),
-    TestSpec("cpu_multi", "CPU Multi-core — параллельная нагрузка", "CPU", ("quick", "standard", "stress"), "ops_per_sec", 35_000_000, "higher", 0.8, True, "Многопроцессный workload, масштабирование до 8 workers.", "CPU"),
+    TestSpec("cpu", "CPU Single-core — integer throughput", "CPU", ("quick", "quick_diag", "standard", "stress"), "ops_per_sec", 10_000_000, "higher", 0.8, True, "Один процесс; целочисленные и bit-mixing операции.", "CPU"),
+    TestSpec("cpu_multi", "CPU Multi-core — parallel throughput", "CPU", ("quick", "standard", "stress"), "ops_per_sec", 35_000_000, "higher", 0.8, True, "Многопроцессный workload, масштабирование до 8 workers.", "CPU"),
     TestSpec("ai_cpu_gemm", "AI CPU — FP32 matrix multiplication", "AI CPU", ("quick", "standard"), "gflops", 25.0, "higher", 1.0, True, "Плотное матричное умножение через NumPy/BLAS на CPU.", "AI CPU"),
     TestSpec("ai_cpu_int8", "AI CPU — INT8 integer matrix multiplication", "AI CPU", ("quick", "standard"), "gops", 60.0, "higher", 0.65, True, "INT8 × INT8 с INT32 accumulation; NumPy integer GEMM.", "AI CPU"),
-    TestSpec("memory", "RAM — пропускная способность копирования", "Memory", ("quick", "quick_diag", "standard", "stress"), "gb_per_sec", 16.0, "higher", 0.7, True, "Read + write traffic; временный буфер.", "MEMORY"),
-    TestSpec("memory_random", "RAM Random — случайный доступ", "Memory", ("standard",), "accesses_per_sec", 150_000, "higher", 0.45, True, "Случайные записи/чтения по буферу RAM.", "MEMORY"),
-    TestSpec("storage", "Storage Sequential — чтение и запись", "Storage", ("quick", "quick_diag", "standard"), "mb_per_sec", 700.0, "higher", 0.6, True, "Последовательная запись + fsync + чтение.", "STORAGE"),
+    TestSpec("memory", "RAM — memory copy bandwidth", "Memory", ("quick", "quick_diag", "standard", "stress"), "gb_per_sec", 16.0, "higher", 0.7, True, "Read + write traffic; временный буфер.", "MEMORY"),
+    TestSpec("memory_random", "RAM Random — random access throughput", "Memory", ("standard",), "accesses_per_sec", 150_000, "higher", 0.45, True, "Случайные записи/чтения по буферу RAM.", "MEMORY"),
+    TestSpec("storage", "Storage Sequential — read and write throughput", "Storage", ("quick", "quick_diag", "standard"), "mb_per_sec", 700.0, "higher", 0.6, True, "Последовательная запись + fsync + чтение.", "STORAGE"),
     TestSpec("storage_random", "Storage Random — mixed 4K I/O", "Storage", ("standard",), "iops", 1500.0, "higher", 0.45, True, "Случайные блоки 4 KiB, чтение/запись.", "STORAGE"),
     TestSpec("gpu", "AI GPU — FP32 GEMM", "AI GPU", ("quick", "standard", "vision"), "tflops", 0.5, "higher", 0.8, True, "PyTorch CUDA/ROCm FP32 matrix multiplication.", "AI GPU"),
     TestSpec("gpu_fp16", "AI GPU — FP16 GEMM", "AI GPU", ("standard", "vision"), "tflops", 1.0, "higher", 0.55, True, "FP16 throughput; device must support this precision.", "AI GPU"),

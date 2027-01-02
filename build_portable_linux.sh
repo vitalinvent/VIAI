@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
+rm -rf build/VIAI-CLI build/VIAI dist/VIAI-CLI dist/VIAI
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 "$PYTHON_BIN" -m pip install --upgrade pip

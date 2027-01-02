@@ -170,7 +170,7 @@ class ViaiDesktopApp:
         self.output.tag_configure("fail", foreground=self.RED, font=("Consolas", 9, "bold"))
         self.output.tag_configure("skip", foreground=self.AMBER)
         self.output.tag_configure("score", foreground=self.GOLD, font=("Consolas", 15, "bold"), spacing1=5, spacing3=5)
-        self.output.tag_configure("parrots", foreground=self.GOLD, font=("Consolas", 10, "bold"))
+        self.output.tag_configure("score_points", foreground=self.GOLD, font=("Consolas", 10, "bold"))
         self.output.tag_configure("heading", foreground=self.CYAN, font=("Consolas", 10, "bold"), spacing1=5, spacing3=2)
         self.output.tag_configure("muted", foreground=self.MUTED)
 
@@ -357,7 +357,7 @@ class ViaiDesktopApp:
             elif re.search(r"\bskip\b", lowered):
                 tags.append("skip")
             elif re.search(r"\[\s*\d+(?:[.,]\d+)?\s*\]", lowered):
-                tags.append("parrots")
+                tags.append("score_points")
             elif any(key in lowered for key in ("running profile", "запуск профиля", "expanded research", "расширенная исследовательская", "test catalogue", "полный каталог", "overall performance")):
                 tags.append("heading")
             self.output.insert("end", line, tuple(dict.fromkeys(tags)))

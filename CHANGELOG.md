@@ -35,7 +35,7 @@
 
 ## 0.3.0 — VIAI
 
-- Product/app branding shortened to VIAI; the overall composite score remains VIAISCORE, displayed in VIAI parrots.
+- Product/app branding shortened to VIAI; the overall composite score remains VIAISCORE, displayed in VIAI score_points.
 - Added automatic UI language detection with English, Russian, German, French, Spanish, Portuguese, Italian, Chinese, Japanese and Korean packs.
 - Replaced email/SMTP submission with an authenticated encrypted HTTPS POST to a standalone PHP endpoint.
 - Added client-side libsodium sealed-box encryption via PyNaCl, HMAC-SHA256 request authentication, timestamps and one-time nonces.
@@ -60,3 +60,13 @@
 - Kept Windows CLI on the dedicated `main_cli.py` console entry point; added a combined portable Windows package build.
 - Added Termux source-install/run scripts for ARM64 (`aarch64`) and ARMv7 (`arm`) and disabled the standard Linux Ollama installer in Termux.
 - Stored Termux data under `~/.local/share/VIAI/`.
+
+## 0.5.3 — SQLite save hotfix and Termux AArch64 Edition
+
+- Fixed local SQLite schema migration for legacy and partially upgraded `benchmark_runs` tables. The current store repairs missing score, coverage, count, profile and normalizer columns before saving.
+- Added an additional recovery JSON when SQLite cannot save a completed benchmark, preventing the console process from losing all visible results at the end of a run.
+- Added a dedicated Android Termux AArch64 menu: Quick, Full, CPU, RAM, Storage, optional Ollama AI/LLM, local results, upload, system information and settings.
+- Termux user state now lives under `~/.viai/` with config, SQLite, results, logs, cache, temp and venv.
+- Replaced the Termux installer and launcher with POSIX `sh`; added API/ABI/Python/storage checks, Termux packages, optional NumPy/psutil, PyNaCl/libsodium build, runtime verification and a `viai` PATH launcher.
+- Added an Ubuntu/Linux source-only packaging script for `VIAI-Termux-AArch64.zip`. It excludes glibc `.so`, `.env`, databases, venvs and Python bytecode.
+- Capped Termux CPU multi-process tests to four workers by default to reduce thermal load.

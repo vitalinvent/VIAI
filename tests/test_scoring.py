@@ -6,14 +6,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from vitalbench.models import TestResult, TestSpec
-from vitalbench.scoring import calculate_parrot_index, calculate_viaiscore, metric_ratio
+from vitalbench.scoring import calculate_viaiscore, metric_ratio
 
 
 class ScoringTests(unittest.TestCase):
     def test_baseline_maps_to_100(self):
         spec = TestSpec("cpu", "CPU", "CPU", ("quick",), "ops", 100.0, "higher", 1.0)
         result = TestResult("cpu", "PASS", {"ops": 100.0})
-        score, coverage, count = calculate_parrot_index([spec], [result])
+        score, coverage, count = calculate_viaiscore([spec], [result])
         self.assertAlmostEqual(score, 100.0)
         self.assertAlmostEqual(coverage, 100.0)
         self.assertEqual(count, 1)
@@ -26,14 +26,14 @@ class ScoringTests(unittest.TestCase):
     def test_missing_result_does_not_count_as_zero(self):
         a = TestSpec("a", "A", "A", ("quick",), "v", 10.0, "higher", 1.0)
         b = TestSpec("b", "B", "B", ("quick",), "v", 10.0, "higher", 1.0)
-        score, coverage, count = calculate_parrot_index([a, b], [TestResult("a", "PASS", {"v": 10.0})])
+        score, coverage, count = calculate_viaiscore([a, b], [TestResult("a", "PASS", {"v": 10.0})])
         self.assertAlmostEqual(score, 100.0)
         self.assertAlmostEqual(coverage, 50.0)
         self.assertEqual(count, 1)
 
     def test_failed_test_does_not_score(self):
         spec = TestSpec("a", "A", "A", ("quick",), "v", 10.0, "higher", 1.0)
-        score, coverage, count = calculate_parrot_index([spec], [TestResult("a", "FAIL", {"v": 1000.0})])
+        score, coverage, count = calculate_viaiscore([spec], [TestResult("a", "FAIL", {"v": 1000.0})])
         self.assertIsNone(score)
         self.assertEqual(coverage, 0.0)
         self.assertEqual(count, 0)
@@ -41,7 +41,7 @@ class ScoringTests(unittest.TestCase):
     def test_noncanonical_llm_is_visible_but_not_in_generic_index(self):
         spec = TestSpec("llm", "LLM", "Inference", ("quick",), "tokens_per_sec", 8.0, "higher", 1.5)
         result = TestResult("llm", "PASS", {"tokens_per_sec": 100.0, "model": "qwen3:1.7b"})
-        score, coverage, count = calculate_parrot_index([spec], [result])
+        score, coverage, count = calculate_viaiscore([spec], [result])
         self.assertIsNone(score)
         self.assertEqual(coverage, 0.0)
         self.assertEqual(count, 0)
@@ -49,7 +49,7 @@ class ScoringTests(unittest.TestCase):
     def test_canonical_qwen_is_eligible_for_index(self):
         spec = TestSpec("llm", "LLM", "Inference", ("quick",), "tokens_per_sec", 8.0, "higher", 1.5)
         result = TestResult("llm", "PASS", {"tokens_per_sec": 8.0, "model": "qwen3:4b"})
-        score, coverage, count = calculate_parrot_index([spec], [result])
+        score, coverage, count = calculate_viaiscore([spec], [result])
         self.assertAlmostEqual(score, 100.0)
         self.assertAlmostEqual(coverage, 100.0)
         self.assertEqual(count, 1)

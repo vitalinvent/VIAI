@@ -81,7 +81,7 @@ def post_archive(
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
-        "User-Agent": "VIAI-Benchmark/0.5.1",
+        "User-Agent": "VIAI-Benchmark/0.5.2",
     }
     delays = (1.0, 3.0, 7.0, 10.0)
 

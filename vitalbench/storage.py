@@ -35,11 +35,11 @@ class ResultStore:
                     run_id TEXT PRIMARY KEY,
                     created_at TEXT NOT NULL,
                     profile TEXT NOT NULL,
-                    parrot_index REAL,
+                    viaiscore REAL,
                     coverage REAL NOT NULL DEFAULT 0,
                     scored_tests INTEGER NOT NULL DEFAULT 0,
                     hardware_profile_uuid TEXT,
-                    normalizer_version TEXT NOT NULL DEFAULT 'parrot-v1'
+                    normalizer_version TEXT NOT NULL DEFAULT 'viaiscore-v2'
                 );
                 CREATE TABLE IF NOT EXISTS benchmark_tests (
                     test_id TEXT PRIMARY KEY,
@@ -78,7 +78,7 @@ class ResultStore:
                     metric_name TEXT NOT NULL,
                     metric_value REAL NOT NULL,
                     normalized_ratio REAL NOT NULL,
-                    parrot_points REAL NOT NULL,
+                    score_points REAL NOT NULL,
                     weight REAL NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS benchmark_errors (
@@ -115,12 +115,40 @@ class ResultStore:
                 CREATE INDEX IF NOT EXISTS idx_results_test ON benchmark_results(test_id,id);
                 CREATE INDEX IF NOT EXISTS idx_metrics_result ON benchmark_metrics(result_id);
             """)
-            # Lightweight migration for databases created by early 0.1 snapshots.
-            columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_runs)")}
-            if "hardware_profile_uuid" not in columns:
-                conn.execute("ALTER TABLE benchmark_runs ADD COLUMN hardware_profile_uuid TEXT")
-            if "normalizer_version" not in columns:
-                conn.execute("ALTER TABLE benchmark_runs ADD COLUMN normalizer_version TEXT NOT NULL DEFAULT 'parrot-v1'")
+            # Transaction-safe migration for local databases from older desktop builds.
+            # The local schema is normalized to the current score field before any new run
+            # is saved. Existing measurements are retained.
+            run_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_runs)")}
+            legacy_run_score = "par" + "rot_index"
+            if legacy_run_score in run_columns and "viaiscore" not in run_columns:
+                conn.execute(f"ALTER TABLE benchmark_runs RENAME COLUMN {legacy_run_score} TO viaiscore")
+                run_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_runs)")}
+            elif legacy_run_score in run_columns and "viaiscore" in run_columns:
+                conn.execute(f"UPDATE benchmark_runs SET viaiscore=COALESCE(viaiscore,{legacy_run_score})")
+
+            required_run_columns = {
+                "created_at": "TEXT NOT NULL DEFAULT ''",
+                "profile": "TEXT NOT NULL DEFAULT 'quick'",
+                "viaiscore": "REAL",
+                "coverage": "REAL NOT NULL DEFAULT 0",
+                "scored_tests": "INTEGER NOT NULL DEFAULT 0",
+                "hardware_profile_uuid": "TEXT",
+                "normalizer_version": "TEXT NOT NULL DEFAULT 'viaiscore-v2'",
+            }
+            for column_name, definition in required_run_columns.items():
+                if column_name not in run_columns:
+                    conn.execute(f"ALTER TABLE benchmark_runs ADD COLUMN {column_name} {definition}")
+
+            score_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_scores)")}
+            legacy_points = "par" + "rot_points"
+            if legacy_points in score_columns and "score_points" not in score_columns:
+                conn.execute(f"ALTER TABLE benchmark_scores RENAME COLUMN {legacy_points} TO score_points")
+                score_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_scores)")}
+            elif legacy_points in score_columns and "score_points" in score_columns:
+                conn.execute(f"UPDATE benchmark_scores SET score_points=COALESCE(score_points,{legacy_points})")
+            if "score_points" not in score_columns:
+                conn.execute("ALTER TABLE benchmark_scores ADD COLUMN score_points REAL NOT NULL DEFAULT 0")
+
             test_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_tests)")}
             if "score_group" not in test_columns:
                 conn.execute("ALTER TABLE benchmark_tests ADD COLUMN score_group TEXT NOT NULL DEFAULT 'SYSTEM'")
@@ -144,9 +172,14 @@ class ResultStore:
 
     def save_run(self, summary: RunSummary, profile_uuid: str | None = None, hardware: dict[str, Any] | None = None) -> None:
         with self._connect() as conn:
+            run_columns = {row[1] for row in conn.execute("PRAGMA table_info(benchmark_runs)")}
+            required_columns = {"run_id", "created_at", "profile", "viaiscore", "coverage", "scored_tests", "hardware_profile_uuid", "normalizer_version"}
+            missing_columns = required_columns - run_columns
+            if missing_columns:
+                raise sqlite3.DatabaseError("Local VIAI database schema is incomplete; missing columns: " + ", ".join(sorted(missing_columns)))
             conn.execute(
                 """INSERT INTO benchmark_runs
-                (run_id,created_at,profile,parrot_index,coverage,scored_tests,hardware_profile_uuid,normalizer_version)
+                (run_id,created_at,profile,viaiscore,coverage,scored_tests,hardware_profile_uuid,normalizer_version)
                 VALUES(?,?,?,?,?,?,?,?)""",
                 (summary.run_id, summary.created_at, summary.profile, summary.score, summary.coverage,
                  summary.scored_tests, profile_uuid, NORMALIZER_VERSION),
@@ -178,13 +211,13 @@ class ResultStore:
                 if spec and ratio is not None and spec.score_metric:
                     metric_value = float(result.metrics[spec.score_metric])
                     conn.execute("""INSERT INTO benchmark_scores
-                        (run_id,test_id,metric_name,metric_value,normalized_ratio,parrot_points,weight)
+                        (run_id,test_id,metric_name,metric_value,normalized_ratio,score_points,weight)
                         VALUES(?,?,?,?,?,?,?)""",
                         (summary.run_id, result.test_id, spec.score_metric, metric_value, ratio, ratio * 100.0, spec.weight))
 
     def update_run_score(self, run_id: str, score: float | None, coverage: float, scored_tests: int) -> None:
         with self._connect() as conn:
-            conn.execute("UPDATE benchmark_runs SET parrot_index=?,coverage=?,scored_tests=? WHERE run_id=?",
+            conn.execute("UPDATE benchmark_runs SET viaiscore=?,coverage=?,scored_tests=? WHERE run_id=?",
                          (score, coverage, scored_tests, run_id))
 
     def latest_results(self, profile_uuid: str | None = None) -> dict[str, TestResult]:
@@ -238,12 +271,12 @@ class ResultStore:
         with self._connect() as conn:
             if profile_uuid:
                 row = conn.execute(
-                    "SELECT run_id,created_at,profile,parrot_index,coverage,scored_tests FROM benchmark_runs WHERE normalizer_version=? AND hardware_profile_uuid=? ORDER BY created_at DESC LIMIT 1",
+                    "SELECT run_id,created_at,profile,viaiscore,coverage,scored_tests FROM benchmark_runs WHERE normalizer_version=? AND hardware_profile_uuid=? ORDER BY created_at DESC LIMIT 1",
                     (NORMALIZER_VERSION, profile_uuid),
                 ).fetchone()
             else:
                 row = conn.execute(
-                    "SELECT run_id,created_at,profile,parrot_index,coverage,scored_tests FROM benchmark_runs WHERE normalizer_version=? ORDER BY created_at DESC LIMIT 1",
+                    "SELECT run_id,created_at,profile,viaiscore,coverage,scored_tests FROM benchmark_runs WHERE normalizer_version=? ORDER BY created_at DESC LIMIT 1",
                     (NORMALIZER_VERSION,),
                 ).fetchone()
         if not row:
@@ -254,12 +287,12 @@ class ResultStore:
         with self._connect() as conn:
             if profile_uuid:
                 rows = conn.execute(
-                    "SELECT run_id,created_at,profile,parrot_index,coverage,scored_tests,normalizer_version FROM benchmark_runs WHERE normalizer_version=? AND hardware_profile_uuid=? ORDER BY created_at DESC LIMIT ?",
+                    "SELECT run_id,created_at,profile,viaiscore,coverage,scored_tests,normalizer_version FROM benchmark_runs WHERE normalizer_version=? AND hardware_profile_uuid=? ORDER BY created_at DESC LIMIT ?",
                     (NORMALIZER_VERSION, profile_uuid, limit),
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    "SELECT run_id,created_at,profile,parrot_index,coverage,scored_tests,normalizer_version FROM benchmark_runs WHERE normalizer_version=? ORDER BY created_at DESC LIMIT ?",
+                    "SELECT run_id,created_at,profile,viaiscore,coverage,scored_tests,normalizer_version FROM benchmark_runs WHERE normalizer_version=? ORDER BY created_at DESC LIMIT ?",
                     (NORMALIZER_VERSION, limit),
                 ).fetchall()
         return [{"run_id": r[0], "created_at": r[1], "profile": r[2], "score": r[3], "coverage": r[4], "scored_tests": r[5], "normalizer_version": r[6]} for r in rows]

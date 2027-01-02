@@ -197,7 +197,7 @@ def print_results_matrix(latest: dict[str, TestResult]) -> None:
     top = "┌" + "┬".join("─" * (w + 2) for w in widths) + "┐"
     bottom = "└" + "┴".join("─" * (w + 2) for w in widths) + "┘"
     print(top)
-    _table_row(["№", t("col_test"), t("col_status"), t("col_result"), t("col_parrots"), t("col_time")], widths)
+    _table_row(["№", t("col_test"), t("col_status"), t("col_result"), t("col_score_points"), t("col_time")], widths)
     print(line)
     for index, spec in enumerate(TESTS, 1):
         result = latest.get(spec.id)
@@ -205,12 +205,12 @@ def print_results_matrix(latest: dict[str, TestResult]) -> None:
         metric = fmt_metric(result, spec) if result else "—"
         ratio = metric_ratio(spec, result) if result else None
         if result is None or result.status != "PASS":
-            parrots = "—"
+            score_points = "—"
         elif ratio is None:
-            parrots = "N/C"  # measured, but not calibrated for the composite index
+            score_points = "N/C"  # measured, but not calibrated for the composite index
         else:
             points_text = f"[{100.0 * ratio:,.1f}]"
-            parrots = _ansi("1;30;43", points_text) if sys.stdout.isatty() else points_text
+            score_points = _ansi("1;30;43", points_text) if sys.stdout.isatty() else points_text
         duration = f"{result.duration_s:.2f}s" if result else "—"
         compact_names = {
             "cpu": "CPU single-core — integer ops",
@@ -238,10 +238,10 @@ def print_results_matrix(latest: dict[str, TestResult]) -> None:
         }
         name = _truncate(test_title(spec.id, compact_names.get(spec.id, spec.title)), widths[1])
         metric = _truncate(metric, widths[3])
-        _table_row([str(index), name, status, metric, parrots, duration], widths)
+        _table_row([str(index), name, status, metric, score_points, duration], widths)
     print(bottom)
     print(t("status_pass") + "; " + t("status_fail") + "; " + t("status_skip") + "; " + t("status_notrun") + ".")
-    print(t("parrots_explain"))
+    print(t("score_explain"))
 
 
 def print_run_summary(summary, latest: dict[str, TestResult] | None = None) -> None:
@@ -256,11 +256,11 @@ def print_run_summary(summary, latest: dict[str, TestResult] | None = None) -> N
         spec = TEST_BY_ID[result.test_id]
         ratio = metric_ratio(spec, result)
         if ratio is not None:
-            parrots = _ansi("1;97;44", f" >>> {100.0 * ratio:.1f} VIAI PARROTS <<<")
+            score_points = _ansi("1;97;44", f" >>> {100.0 * ratio:.1f} VIAI POINTS <<<")
         else:
-            parrots = t("not_in_score")
+            score_points = t("not_in_score")
         print("\n" + _pad(status_label(result.status), 5) + "  " + test_title(spec.id, spec.title))
-        print(f"       {t('result_label')}: {fmt_metric(result, spec)} | {t('time_label')}: {result.duration_s:.2f} s | {parrots}")
+        print(f"       {t('result_label')}: {fmt_metric(result, spec)} | {t('time_label')}: {result.duration_s:.2f} s | {score_points}")
         if result.message:
             print(f"       {t('measured_label')}: {result.message}")
 
@@ -270,7 +270,7 @@ def print_run_summary(summary, latest: dict[str, TestResult] | None = None) -> N
     print("=" * 112)
     for group, (score, coverage, count) in groups.items():
         if count:
-            print(f"  {group:<16}  {score:>8.2f} VIAI parrots   | {t("coverage_short")} {coverage:5.1f}% | {t("tests_short")} {count}")
+            print(f"  {group:<16}  {score:>8.2f} VIAI points   | {t("coverage_short")} {coverage:5.1f}% | {t("tests_short")} {count}")
         else:
             print(f"  {group:<16}  {'—':>8}             | {t("coverage_short")} {coverage:5.1f}% | {t("tests_short")} 0")
 
@@ -281,7 +281,7 @@ def print_run_summary(summary, latest: dict[str, TestResult] | None = None) -> N
     print("=" * 112)
     big_number(summary.score)
     if summary.score is not None:
-        score_text = f"  >>>>>>>>>>>>>  {summary.score:.2f} VIAI PARROTS  <<<<<<<<<<<<<"
+        score_text = f"  >>>>>>>>>>>>>  {summary.score:.2f} VIAI POINTS  <<<<<<<<<<<<<"
         print(_ansi("1;97;44", score_text))
     else:
         print("  " + t("insufficient"))

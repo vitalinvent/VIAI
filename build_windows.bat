@@ -1,6 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if exist "build\VIAI" rmdir /s /q "build\VIAI"
+if exist "dist\VIAI.exe" del /q "dist\VIAI.exe"
 python -m pip install -r requirements-build.txt -r requirements-upload.txt
 if errorlevel 1 exit /b 1
 if exist "assets\logo.ico" (
